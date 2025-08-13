@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Who is the Demon?</title>
+  <style>
+    :root {
+      --cardW: 160px;
+      --cardH: 220px;
+      --bubbleW: 150px;
+      --bubbleH: 96px;
+
+      --bg: #0b0f16;
+      --panel: #111827;
+      --panel2: #0f172a;
+      --stroke: #1f2a44;
+      --text: #e5eaf3;
+    }
+
+    * {
+      box-sizing: border-box
+    }
+
+    html,
+    body {
+      height: 100%
+    }
+
+    body {
+      margin: 0;
+      color: var(--text);
+      background: rgba(11, 15, 22, 0.85); /* Đậm vừa phải, cho nền sau xuyên qua */
+      font-family: Inter, system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      overflow: hidden
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background: url('background.png') center/cover no-repeat;
+      opacity: 0.18;
+      pointer-events: none;
+    }
+
+    header {
+      position: relative;
+      z-index: 2;
+      padding: 12px 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: center
+    }
+
+    .chip {
+      padding: 8px 12px;
+      border-radius: 12px;
+      border: 1px solid #233049;
+      background: #121b2b;
+      color: #cfd8e3;
+      display: flex;
+      gap: 8px;
+      align-items: center
+    }
+
+    .btn {
+      cursor: pointer;
+      border-radius: 10px;
+      padding: 10px 14px;
+      border: 1px solid #294058;
+      background: #162235;
+      color: #dbe7ff
+    }
+
+    .heartsvg {
+      width: 24px;
+      height: 24px
+    }
+
+    .hidden {
+      display: none
+    }
+
+    main {
+      height: calc(100vh - 72px);
+      width: 100vw
+    }
+
+    .board-wrap {
+      height: 100%;
+      width: 100%;
+      background: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden
+    }
+
+    .banner {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(3, 7, 18, .6);
+      border: 1px solid #1f2937;
+      color: #d1d5db;
+      display: none;
+      z-index: 5
+    }
+
+    .stage {
+      position: relative;
+      width: 620px;
+      height: 620px
+    }
+
+    .circle {
+      position: absolute;
+      inset: 6%;
+      border-radius: 50%;
+      border: 1px dashed #27324a;
+      pointer-events: none
+    }
+
+    .center-star {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      opacity: .9;
+      filter: drop-shadow(0 0 8px rgba(96, 165, 250, .35))
+    }
+
+    /* Card (kích thước cố định) */
+    .card {
+      position: absolute;
+      width: var(--cardW);
+      height: var(--cardH);
+      min-width: var(--cardW);
+      max-width: var(--cardW);
+      min-height: var(--cardH);
+      max-height: var(--cardH);
+      contain: size layout;
+      transform-style: preserve-3d;
+      perspective: 900px;
+      transition: filter .2s;
+      cursor: pointer
+    }
+
+    .card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      transition: transform .55s
+    }
+
+    .card.revealed .card-inner {
+      transform: rotateY(180deg)
+    }
+
+    .face {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border-radius: 14px;
+      overflow: hidden;
+      backface-visibility: hidden;
+      border: 1px solid #2a3752;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      text-align: center;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, .35)
+    }
+
+    /* MẶT ÚP = ẢNH card.png phủ đầy */
+    .front {
+      background: #0b0f18
+    }
+
+    .card-back-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+      display: block;
+      user-select: none;
+      pointer-events: none;
+    }
+
+    .back {
+      transform: rotateY(180deg);
+      background: radial-gradient(600px 200px at 50% -20%, #1f2a40 0%, #0b0f18 70%);
+      position: absolute
+    }
+
+    /* Viền đội (chỉ gắn khi lật) */
+    .team-green {
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, .70), 0 8px 22px rgba(0, 0, 0, .35)
+    }
+
+    .team-yellow {
+      box-shadow: 0 0 0 3px rgba(234, 179, 8, .75), 0 8px 22px rgba(0, 0, 0, .35)
+    }
+
+    .team-red {
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, .9), 0 8px 22px rgba(0, 0, 0, .35)
+    }
+
+    /* Viền bên trong (nhạt hơn) – ở mặt sau */
+    .back::after {
+      content: "";
+      position: absolute;
+      inset: 6px;
+      border-radius: 10px;
+      border: 2px solid transparent;
+      pointer-events: none;
+    }
+
+    .team-green .back::after {
+      border-color: rgba(34, 197, 94, .38)
+    }
+
+    .team-yellow .back::after {
+      border-color: rgba(234, 179, 8, .42)
+    }
+
+    .team-red .back::after {
+      border-color: rgba(239, 68, 68, .48)
+    }
+
+    .num {
+      position: absolute;
+      left: 6px;
+      top: 6px;
+      background: #0d1423;
+      border: 1px solid #243148;
+      color: #e5e7eb;
+      font-weight: 700;
+      font-size: 11px;
+      border-radius: 999px;
+      padding: 2px 6px
+    }
+
+    .role {
+      font-weight: 800;
+      letter-spacing: .3px;
+      font-size: 16px;
+      margin-bottom: 6px;
+      background: linear-gradient(90deg, #7dd3fc, #a7f3d0);
+      -webkit-background-clip: text;
+      color: transparent
+    }
+
+    .mini {
+      position: absolute;
+      right: 6px;
+      top: 6px;
+      font-size: 18px;
+      opacity: .95
+    }
+
+    .ops {
+      display: flex;
+      gap: 8px;
+      margin-top: 6px;
+      align-items: center;
+      justify-content: center
+    }
+
+    .btn.k {
+      background: linear-gradient(180deg, #ef4444, #b91c1c);
+      border-color: #b91c1c
+    }
+
+    /* Bubble – vuông nhỏ, luôn bên phải, không tắt khi click */
+    .speech {
+      position: absolute;
+      left: 100%;
+      top: 50%;
+      transform: translate(14px, -50%);
+      width: var(--bubbleW);
+      height: var(--bubbleH);
+      min-width: var(--bubbleW);
+      max-width: var(--bubbleW);
+      min-height: var(--bubbleH);
+      max-height: var(--bubbleH);
+      border-radius: 10px;
+      background: #0d1423;
+      color: #e5e7eb;
+      border: 1px solid #243148;
+      display: none;
+      z-index: 3;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, .4);
+      padding: 10px;
+      line-height: 1.35;
+      font-size: 13px;
+      text-align: center;
+      align-items: center;
+      justify-content: center;
+      user-select: none
+    }
+
+    .speech.show {
+      display: flex
+    }
+
+    .speech p {
+      margin: 0;
+      max-width: 95%
+    }
+
+    .team-gray {
+      box-shadow: 0 0 0 3px rgba(156,163,175,0.7), 0 8px 22px rgba(0,0,0,.35);
+    }
+    .back::after.team-gray {
+      border-color: rgba(156,163,175,0.38);
+    }
+  </style>
+</head>
+
+<body>
+  <header id="topbar">
+    <div class="chip">Who is the Demon?</div>
+    <div class="chip">Level: <strong id="level">1</strong></div>
+    <div class="chip" title="Tim">
+      <svg class="heartsvg" id="heartFull" viewBox="0 0 24 24">
+        <path
+          d="M12 21s-6.7-4.35-9.4-7.64C-0.1 10.29 1.37 6.5 4.8 5.6 7 5 8.9 6.1 10 7.7 11.1 6.1 13 5 15.2 5.6c3.43.9 4.9 4.7 2.2 7.76C18.7 16.65 12 21 12 21z"
+          fill="#ef4444" />
+      </svg>
+      <svg class="heartsvg hidden" id="heartHalf" viewBox="0 0 24 24">
+        <defs>
+          <linearGradient id="halfFill" x1="0" x2="1">
+            <stop offset="50%" stop-color="#ef4444" />
+            <stop offset="50%" stop-color="transparent" />
+          </linearGradient>
+        </defs>
+        <path
+          d="M12 21s-6.7-4.35-9.4-7.64C-0.1 10.29 1.37 6.5 4.8 5.6 7 5 8.9 6.1 10 7.7 11.1 6.1 13 5 15.2 5.6c3.43.9 4.9 4.7 2.2 7.76C18.7 16.65 12 21 12 21z"
+          fill="url(#halfFill)" stroke="#ef4444" stroke-width="1.2" />
+      </svg>
+      <svg class="heartsvg hidden" id="heartBroken" viewBox="0 0 24 24">
+        <path
+          d="M12 21s-6.7-4.35-9.4-7.64C-0.1 10.29 1.37 6.5 4.8 5.6 7 5 8.9 6.1 10 7.7 11.1 6.1 13 5 15.2 5.6c3.43.9 4.9 4.7 2.2 7.76C18.7 16.65 12 21 12 21z"
+          fill="#0a0a0a" stroke="#111827" stroke-width="1.2" />
+        <path d="M9 7l2 4-2 3 3 2-1 4" stroke="#e5e7eb" stroke-width="1.2" fill="none" />
+      </svg>
+    </div>
+          <button class="btn k" id="killModeBtn" style="background:linear-gradient(180deg,#ef4444,#b91c1c);color:#fff;">Giết</button>
+<div class="chip">Quỷ còn lại: <strong id="demonsLeft">?</strong></div>    <button class="btn" id="restartBtn">Chơi lại level</button>
+    <button class="btn" id="nextBtn" style="display:none">Sang level tiếp</button>
+  </header>
+
+  <main>
+    <div class="board-wrap" id="boardWrap">
+      <div class="banner" id="banner"></div>
+      <div class="stage" id="stage">
+        <svg id="centerStar" class="center-star" viewBox="0 0 100 100"></svg>
+        <div class="circle"></div>
+        <div id="board"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      const ICON = { 
+        "Tiên tri": "🧙", 
+        "Thợ săn": "🏹", 
+        "Thầy đồng": "🔮", 
+        "Hiệp sĩ": "🛡️", 
+        "Nữ hoàng": "👑", 
+        "Kẻ trộm": "🗝️", 
+        "Kẻ bị nguyền": "🕯️", 
+        "Quỷ": "👹",           
+        "Dân làng": "👤",
+        "Phù thủy": "🧹",
+        "Jester": "🤡"
+      };
+      const ROLE = { 
+        PROPHET: "Tiên tri", 
+        HUNTER: "Thợ săn", 
+        SHAMAN: "Thầy đồng", 
+        KNIGHT: "Hiệp sĩ", 
+        QUEEN: "Nữ hoàng", 
+        THIEF: "Kẻ trộm", 
+        CURSED: "Kẻ bị nguyền", 
+        DEMON: "Quỷ",           
+        VILLAGER: "Dân làng",
+        WITCH: "Phù thủy",
+        JESTER: "Jester"
+      };
+
+      const els = {
+        wrap: document.getElementById('boardWrap'),
+        stage: document.getElementById('stage'),
+        board: document.getElementById('board'),
+        level: document.getElementById('level'),
+        demonsLeft: document.getElementById('demonsLeft'), // Sửa lại đúng id
+        heartFull: document.getElementById('heartFull'),
+        heartHalf: document.getElementById('heartHalf'),
+        heartBroken: document.getElementById('heartBroken'),
+        restartBtn: document.getElementById('restartBtn'),
+        nextBtn: document.getElementById('nextBtn'),
+        banner: document.getElementById('banner'),
+        centerStar: document.getElementById('centerStar')
+      };
+
+      const Game = { level: 1, board: [], demonsLeft: 0, guesses: 2, starR: 0, showResult: false };
+
+      const rand = n => Math.floor(Math.random() * n);
+      const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = rand(i + 1);[a[i], a[j]] = [a[j], a[i]] } return a };
+      const choice = a => a[rand(a.length)];
+      const range = n => Array.from({ length: n }, (_, i) => i);
+      const mod = (a, m) => ((a % m) + m) % m;
+      let jesterPickState = null;
+      let killMode = false;
+      
+      function levelConfig(lvl) { 
+        return { 
+          cards: Math.min(8, 5 + Math.max(0, lvl - 1)),
+          demons: (lvl >= 3 ? 2 : 1) 
+        } 
+      }
+
+      class Card {
+        constructor(index, role, disguise = null) {
+          this.index = index; this.role = role; this.disguise = disguise; 
+          this.revealed = false; this.killed = false; this.exposed = false; 
+          this.speechOpen = false; this.speechText = "";
+        }
+      }
+
+      function buildBoard(level) {
+        const { cards, demons } = levelConfig(level);
+        // Chỉ thêm Phù thủy và Jester nếu đủ chỗ
+        let pool = [ROLE.PROPHET, ROLE.HUNTER, ROLE.SHAMAN, ROLE.KNIGHT, ROLE.QUEEN, ROLE.THIEF, ROLE.CURSED];
+        if (cards >= 7) pool.push(ROLE.WITCH);
+        if (cards >= 6) pool.push(ROLE.JESTER);
+
+        // Đảm bảo không lấy quá nhiều vai trò đặc biệt
+        let chosen = shuffle([...pool]).slice(0, cards - demons);
+        while (chosen.length < cards - demons) chosen.push(ROLE.VILLAGER);
+        for (let i = 0; i < demons; i++) chosen.push(ROLE.DEMON);
+        chosen = shuffle(chosen);
+
+        // Quỷ & Phù thủy đều có disguise
+        const masks = pool.filter(r => r !== ROLE.CURSED);
+        return chosen.map((r, idx) =>
+          (r === ROLE.DEMON || r === ROLE.WITCH)
+            ? new Card(idx, r, choice(masks))
+            : new Card(idx, r, null)
+        );
+      }
+
+      const allCursed = b => b.map((c, i) => c.role === ROLE.CURSED && !c.killed ? i : -1).filter(i => i >= 0);
+      const allDemons = b => b.map((c, i) => c.role === ROLE.DEMON && !c.killed ? i : -1).filter(i => i >= 0);
+
+      function nearestAmong(board, from, targets) {
+        const N = board.length; if (!targets.length) return { dist: Infinity, dir: null, idx: null };
+        let best = { dist: Infinity, dir: null, idx: null };
+        for (const wi of targets) {
+          const right = mod(wi - from, N), left = mod(from - wi, N), d = Math.min(left, right);
+          const dir = right < left ? 'phải' : (left < right ? 'trái' : 'cả hai phía');
+          if (d < best.dist) { best = { dist: d, dir, idx: wi }; }
+        } return best;
+      }
+
+      function threeWithCandidate(board, exclude, { allowCursed = false } = {}) {
+        const N = board.length, all = range(N).filter(i => i !== exclude);
+        const wolves = allDemons(board);
+        const cursed = allowCursed ? allCursed(board) : [];
+        const candidates = [...new Set([...wolves, ...cursed])];
+        let picks = [];
+        if (candidates.length) {
+          const mustPick = choice(candidates);
+          const others = shuffle(all.filter(i => i !== mustPick)).slice(0, 2);
+          picks = shuffle([mustPick, ...others]);
+        } else {
+          picks = shuffle(all).slice(0, 3);
+        }
+        return picks;
+      }
+
+      function shamanTargetNonWolf(board, selfIndex){
+        // chọn ngẫu nhiên 1 người KHÔNG phải Quỷ, khác bản thân
+        const candidates = range(board.length)
+          .filter(i => i !== selfIndex && board[i].role !== ROLE.DEMON);
+        if (candidates.length) return choice(candidates);
+        // fallback: nếu (rất hiếm) không có ai ngoài Quỷ, vẫn trả về 1 người bất kỳ khác mình
+        const anyOther = range(board.length).filter(i => i !== selfIndex);
+        return anyOther.length ? choice(anyOther) : selfIndex;
+      }
+
+      function hintFor(card, board) {
+        // Quỷ hoặc Phù thủy đang ngụy trang -> nói dối theo disguise (trừ CURSED vì đã cấm)
+        if ((card.role === ROLE.DEMON || card.role === ROLE.WITCH) && !card.exposed) {
+          switch (card.disguise) {
+            case ROLE.PROPHET: {
+              const want = nearestAmong(board, card.index, allDemons(board));
+              const fakeDir = want.dir === 'trái' ? 'phải' : 'trái';
+              return `Tôi thấy Quỷ gần hơn ở bên ${fakeDir}.`;
+            }
+            case ROLE.HUNTER: {
+              const want = nearestAmong(board, card.index, allDemons(board));
+              return `Dấu vết cách tôi ${isFinite(want.dist) ? Math.max(1, want.dist + 1) : 2} ô.`;
+            }
+            case ROLE.SHAMAN: {
+              const t = shamanTargetNonWolf(board, card.index);
+              return `Linh cảm của tôi chỉ tới vị trí ${t}: đó là ${board[t].role}.`;
+            }
+            case ROLE.QUEEN: {
+              const picks = threeWithCandidate(board, card.index, { allowCursed: true });
+              return `Trực giác của tôi: trong các vị trí ${picks.join(", ")} có ít nhất 1 Quỷ.`;
+            }
+            case ROLE.THIEF: return "Tôi không ngồi cạnh Quỷ.";
+            case ROLE.KNIGHT: return "Tôi là Hiệp sĩ – đừng phí mũi tên vào tôi.";
+            default: return "Tôi chỉ là người bình thường thôi.";
+          }
+        }
+
+        // Người làng thật
+        switch (card.role) {
+          case ROLE.PROPHET: {
+            const want = nearestAmong(board, card.index, allDemons(board));
+            if (!isFinite(want.dist)) return "Tôi không cảm nhận được gì đặc biệt.";
+            if (want.dir === 'cả hai phía') return `Tôi thấy nguy hiểm cân bằng hai phía.`;
+            return `Tôi thấy Quỷ gần hơn ở bên ${want.dir}.`;
+          }
+          case ROLE.HUNTER: {
+            // Có thể nhầm Cursed là Quỷ (40%)
+            const confuse = Math.random() < 0.4;
+            const targets = confuse ? [...new Set([...allDemons(board), ...allCursed(board)])] : allDemons(board);
+            const want = nearestAmong(board, card.index, targets);
+            return isFinite(want.dist) && want.dist > 0
+              ? `Dấu vết cách tôi ${want.dist} ô.`
+              : "Hiện tại tôi chưa thấy mục tiêu rõ ràng.";
+          }
+          case ROLE.SHAMAN: {
+            const t = shamanTargetNonWolf(board, card.index);
+            return `Linh cảm của tôi chỉ tới vị trí ${t}: đó là ${board[t].role}.`;
+          }
+          case ROLE.KNIGHT: return "Tôi là Hiệp sĩ – miễn nhiễm trước đòn kết liễu.";
+          case ROLE.QUEEN: {
+            // Có thể nhầm Cursed là Quỷ (40%)
+            const picks = threeWithCandidate(board, card.index, { allowCursed: Math.random() < 0.4 });
+            return `Trực giác của tôi: trong các vị trí ${picks.join(", ")} có ít nhất 1 Quỷ.`;
+          }
+          case ROLE.THIEF: {
+            const L = board[mod(card.index - 1, board.length)], R = board[mod(card.index + 1, board.length)];
+            const cnt = (L.role === ROLE.DEMON && !L.killed ? 1 : 0) + (R.role === ROLE.DEMON && !R.killed ? 1 : 0);
+            return cnt === 0 ? "Tôi không ngồi cạnh Quỷ." : (cnt === 1 ? "Tôi đang ngồi cạnh 1 Quỷ." : "Tôi bị kẹp giữa 2 Quỷ!");
+          }
+          case ROLE.CURSED: return "Mọi người cứ nghĩ tôi là Quỷ… nhưng tôi không phải.";
+          case ROLE.JESTER: {
+            if (!jesterPickState || jesterPickState.cardIndex !== card.index || jesterPickState.picks.size < 3) {
+              return "Chọn 3 người bất kỳ để đoán trong đó có bao nhiêu Quỷ.";
+            }
+            const picks = Array.from(jesterPickState.picks);
+            const demons = picks.filter(i => board[i].role === ROLE.DEMON).length;
+            return `Tôi chọn các vị trí ${picks.join(", ")}. Tôi đoán trong đó có ${demons} Quỷ.`;
+          }
+          default: return "Tôi chỉ là dân làng – không có năng lực.";
+        }
+      }
+
+      function teamColor(card) {
+        if (card.role === ROLE.CURSED) return 'yellow';
+        if ((card.role === ROLE.DEMON || card.role === ROLE.WITCH) && (card.killed || Game.showResult)) return 'red';
+        if (!(card.role === ROLE.DEMON || card.role === ROLE.WITCH) && card.killed) return 'gray';
+        return 'green';
+      }
+      function applyTeamRing(el, color) {
+        el.classList.remove('team-green', 'team-yellow', 'team-red', 'team-gray');
+        el.classList.add(
+          color === 'yellow' ? 'team-yellow' :
+          color === 'red' ? 'team-red' :
+          color === 'gray' ? 'team-gray' :
+          'team-green'
+        );
+      }
+
+      function showBanner(t, type = 'info') {
+        const b = els.banner; b.textContent = t; b.style.display = 'block';
+        b.style.borderColor = type === 'win' ? '#0e9f6e' : (type === 'lose' ? '#7f1d1d' : '#1f2937');
+        b.style.background = type === 'win' ? 'rgba(6,78,59,.6)' : (type === 'lose' ? 'rgba(127,29,29,.5)' : 'rgba(3,7,18,.6)');
+        setTimeout(() => b.style.display = 'none', 1500);
+      }
+      function updateHUD() {
+        document.getElementById('level').textContent = Game.level;
+        els.demonsLeft.textContent = Game.demonsLeft;
+        els.heartFull.classList.add('hidden'); els.heartHalf.classList.add('hidden'); els.heartBroken.classList.add('hidden');
+        if (Game.guesses === 2) els.heartFull.classList.remove('hidden');
+        else if (Game.guesses === 1) els.heartHalf.classList.remove('hidden');
+        else els.heartBroken.classList.remove('hidden');
+      }
+
+      function fitStage() {
+        const rect = els.wrap.getBoundingClientRect();
+        const size = Math.min(rect.width, rect.height) - 12;
+        const s = Math.max(500, Math.min(1000, Math.round(size)));
+        els.stage.style.width = s + 'px'; els.stage.style.height = s + 'px';
+      }
+      function drawCenterStar() {
+        const svg = els.centerStar;
+        const s = Math.round(Math.min(els.stage.clientWidth, els.stage.clientHeight) * .20);
+        svg.setAttribute('width', s); svg.setAttribute('height', s); svg.innerHTML = ''; Game.starR = s / 2;
+        const ns = 'http://www.w3.org/2000/svg';
+        const p = document.createElementNS(ns, 'polygon'); const R = 45, r = 19, cx = 50, cy = 50; let pts = '';
+        for (let i = 0; i < 10; i++) { const ang = (-Math.PI / 2) + i * Math.PI / 5; const rad = i % 2 === 0 ? R : r; pts += (i ? ' ' : '') + (cx + rad * Math.cos(ang)).toFixed(2) + ',' + (cy + rad * Math.sin(ang)).toFixed(2) }
+        p.setAttribute('points', pts); p.setAttribute('fill', 'none'); p.setAttribute('stroke', '#60a5fa'); p.setAttribute('stroke-width', '6'); p.setAttribute('stroke-linejoin', 'round'); svg.appendChild(p);
+      }
+
+      function renderBoard() {
+        // Responsive card size theo số lượng người chơi
+        const cardCount = Game.board.length;
+        const root = document.documentElement;
+        if (cardCount > 6) {
+          root.style.setProperty('--cardW', '110px');
+          root.style.setProperty('--cardH', '145px');
+        } else {
+          root.style.setProperty('--cardW', '160px');
+          root.style.setProperty('--cardH', '220px');
+        }
+
+        fitStage();
+        const boardEl = els.board; boardEl.innerHTML = '';
+        const rect = els.stage.getBoundingClientRect();
+        const size = Math.min(rect.width, rect.height);
+        const center = { x: size / 2, y: size / 2 };
+        const cardW = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--cardW'));
+        const cardH = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--cardH'));
+        const radius = Math.max(52, (size / 2) - Math.max(cardW, cardH) / 2 - 16);
+
+        const N = Game.board.length;
+        Game.board.forEach(card => {
+          const ang = (2 * Math.PI / N) * card.index - Math.PI / 2;
+          const x = center.x + radius * Math.cos(ang);
+          const y = center.y + radius * Math.sin(ang);
+
+          const el = document.createElement('div');
+          el.className = 'card' + (card.revealed ? ' revealed' : '');
+          el.style.left = (x - cardW / 2) + 'px';
+          el.style.top = (y - cardH / 2) + 'px';
+
+          const inner = document.createElement('div'); inner.className = 'card-inner';
+
+          // FRONT = ảnh card.png full thẻ
+          const front = document.createElement('div'); front.className = 'face front';
+          front.innerHTML = `<img class="card-back-img" src="card.png" alt="Card back">`;
+
+          // BACK = nội dung vai trò
+          const back = document.createElement('div'); back.className = 'face back';
+          const isDisguised = (card.role === ROLE.DEMON || card.role === ROLE.WITCH) && (!card.killed && !Game.showResult);
+          const displayRole = isDisguised ? (card.disguise || ROLE.KNIGHT) : card.role;
+          const icon = ICON[displayRole] || '👤';
+          back.innerHTML = `
+            <div class="num">#${card.index}</div>
+            <div class="mini">${icon}</div>
+            <div class="role">${displayRole}</div>
+            <div class="ops"></div>
+          `;
+
+          const speech = document.createElement('div'); speech.className = 'speech'; speech.id = `speech-${card.index}`;
+          speech.innerHTML = `<p></p>`; speech.addEventListener('click', e => e.stopPropagation());
+
+          inner.appendChild(front); inner.appendChild(back); el.appendChild(inner); el.appendChild(speech);
+
+          // Nếu đã lật từ trước (sau kill/defeat), hiện viền & bubble theo state đã lưu
+          if (card.revealed) {
+            applyTeamRing(el, teamColor(card));
+            if (card.speechOpen) {
+              const p = speech.querySelector('p');
+              p.textContent = card.speechText || hintFor(card, Game.board);
+              placeBubbleRight(speech, parseFloat(el.style.left), parseFloat(el.style.top), center, cardW, cardH);
+              speech.classList.add('show');
+            }
+          }
+
+          el.addEventListener('click', () => {
+            // Nếu có Phù thủy trên bàn và đây là lá cuối cùng chưa lật, không cho lật
+            const witchOnBoard = Game.board.some(c => c.role === ROLE.WITCH && !c.killed);
+            const unrevealed = Game.board.filter(c => !c.revealed && !c.killed);
+            if (witchOnBoard && unrevealed.length === 1 && !card.revealed) {
+              showBanner("Phù thủy đã ngăn không cho lật lá cuối cùng!", "info");
+              return;
+            }
+            if (!card.revealed) {
+              card.revealed = true; el.classList.add('revealed');
+              applyTeamRing(el, teamColor(card)); // chỉ hiện viền khi lật
+              const text = hintFor(card, Game.board);
+              card.speechText = text; card.speechOpen = true;
+              speech.querySelector('p').textContent = text;
+              placeBubbleRight(speech, parseFloat(el.style.left), parseFloat(el.style.top), center, cardW, cardH);
+              speech.classList.add('show');
+              showBanner(`Lật vị trí ${card.index}: ${displayRole}`);
+            }
+          });
+
+          // Thêm nút chọn cho Jester nếu đủ điều kiện
+          if (
+            jesterPickState &&
+            jesterPickState.cardIndex !== card.index &&
+            !card.killed &&
+            Game.board[jesterPickState.cardIndex].revealed &&
+            Game.board[jesterPickState.cardIndex].role === ROLE.JESTER
+          ) {
+            // Thêm nút chọn
+            const pickBtn = document.createElement('button');
+            pickBtn.className = 'btn';
+            pickBtn.textContent = jesterPickState.picks.has(card.index) ? 'Đã chọn' : 'Chọn';
+            pickBtn.disabled = jesterPickState.picks.has(card.index) || jesterPickState.picks.size >= 3;
+            pickBtn.addEventListener('click', e => {
+              e.stopPropagation();
+              if (jesterPickState.picks.size < 3 && !jesterPickState.picks.has(card.index)) {
+                jesterPickState.picks.add(card.index);
+                if (jesterPickState.picks.size === 3) {
+                  // Đã chọn đủ, cập nhật bubble Jester
+                  const jesterCard = Game.board[jesterPickState.cardIndex];
+                  jesterCard.speechText = hintFor(jesterCard, Game.board);
+                  renderBoard();
+                } else {
+                  renderBoard();
+                }
+              }
+            });
+            back.querySelector('.ops').appendChild(pickBtn);
+          }
+
+          // Chế độ giết: hiện viền đỏ và thêm sự kiện click để giết
+          if (killMode && !card.killed) {
+            el.style.boxShadow = '0 0 0 3px #ef4444, 0 8px 22px rgba(0,0,0,.35)';
+            el.style.cursor = 'url("sword-cursor.png"), pointer';
+            el.addEventListener('click', e => {
+              e.stopPropagation();
+              killMode = false;
+              document.body.style.cursor = '';
+              handleKill(card.index);
+              renderBoard();
+            });
+          }
+
+          // Ẩn phần ops (nút Giết) nếu đang ở chế độ giết
+          if (killMode) {
+            back.querySelector('.ops').style.display = 'none';
+          }
+
+          boardEl.appendChild(el);
+        });
+
+        drawCenterStar();
+      }
+
+      function placeBubbleRight(speechEl, cardLeft, cardTop, center, cardW, cardH) {
+        const BUBBLE_W = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--bubbleW'));
+        const BUBBLE_H = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--bubbleH'));
+        const cardCenter = { x: cardLeft + cardW / 2, y: cardTop + cardH / 2 };
+        const br = Math.sqrt(BUBBLE_W * BUBBLE_W + BUBBLE_H * BUBBLE_H) / 2;
+        const dist = Math.hypot(cardCenter.x - center.x, cardCenter.y - center.y);
+        const extra = Math.max(0, (Game.starR || 0) + br + 14 - dist);
+        const shift = 14 + extra;
+        speechEl.style.left = '100%'; speechEl.style.right = 'auto';
+        speechEl.style.transform = `translate(${shift}px,-50%)`;
+      }
+
+      function handleKill(idx) {
+        const c = Game.board[idx]; if (c.killed) return;
+
+        if (c.role === ROLE.KNIGHT) {
+          showBanner(`Hiệp sĩ thật miễn nhiễm – tôi không thể hạ được.`, 'info');
+          return;
+        }
+
+        // Quỷ hoặc Phù thủy đều tính là giết Quỷ
+        if (c.role === ROLE.DEMON || c.role === ROLE.WITCH) {
+          c.killed = true; c.exposed = true; c.revealed = true;
+          Game.demonsLeft--; renderBoard(); updateHUD();
+          showBanner(`Tôi đã hạ Quỷ ở ${idx}!`, 'win');
+          if (Game.demonsLeft <= 0) victory();
+          return;
+        }
+
+        // Giết nhầm (vai khác) -> trừ tim
+        c.killed = true; Game.guesses--; renderBoard(); updateHUD();
+        if (Game.guesses <= 0) defeat();
+        else showBanner(`Không phải Quỷ – tôi mất 1/2 tim.`);
+      }
+
+      function victory() { 
+        Game.showResult = true;
+        showBanner('🎉 Tôi thắng level!', 'win'); 
+        els.nextBtn.style.display = ''; 
+        renderBoard();
+      }
+      function defeat() {
+        Game.showResult = true;
+        Game.board.forEach(c => { if (c.role === ROLE.DEMON) { c.revealed = true; c.exposed = true; } });
+        renderBoard(); showBanner('💀 Tôi thua level!', 'lose'); els.nextBtn.style.display = 'none';
+      }
+
+      function startLevel(level) {
+        Game.level = level; Game.board = buildBoard(level);
+        Game.demonsLeft = allDemons(Game.board).length; Game.guesses = 2;
+        Game.showResult = false;
+        els.nextBtn.style.display = 'none';
+        updateHUD(); renderBoard();
+        showBanner(`Level ${level}: ${Game.board.length} người, ${Game.demonsLeft} Quỷ`);
+      }
+
+      // HUD
+      function updateHUD() {
+        document.getElementById('level').textContent = Game.level;
+        els.demonsLeft.textContent = Game.demonsLeft;
+        els.heartFull.classList.add('hidden'); els.heartHalf.classList.add('hidden'); els.heartBroken.classList.add('hidden');
+        if (Game.guesses === 2) els.heartFull.classList.remove('hidden');
+        else if (Game.guesses === 1) els.heartHalf.classList.remove('hidden');
+        else els.heartBroken.classList.remove('hidden');
+      }
+
+      // init
+      els.restartBtn.addEventListener('click', () => startLevel(Game.level));
+      els.nextBtn.addEventListener('click', () => startLevel(Game.level + 1));
+      new ResizeObserver(() => renderBoard()).observe(els.wrap);
+
+      startLevel(1);
+
+      document.getElementById('killModeBtn').addEventListener('click', () => {
+        killMode = !killMode;
+        document.body.style.cursor = killMode ? 'url("sword-cursor.png"), pointer' : '';
+        renderBoard();
+      });
+    })();
+  </script>
+</body>
+
+</html>
